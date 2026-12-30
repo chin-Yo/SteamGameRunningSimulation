@@ -1,20 +1,40 @@
-#调试文件
+# Local IDE settings
+.idea/
+.vs/
+*.user
+*.suo
+
+# CMake and generated Visual Studio projects
+/build/
+/out/
+/CMakeUserPresets.json
+/cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+*.sln
+*.slnx
+*.vcxproj
+*.vcxproj.filters
+x64/
+*.obj
 *.pdb
 *.idb
 *.ilk
 
-#忽略文件夹
-x64/
+# Legacy UI and local Steam settings
+imgui.ini
 imgui-docking/
-redistributable_bin/linux32/
-redistributable_bin/linux64/
-redistributable_bin/osx/
+/SteamGameRunningSimulation/imgui/
+steam_appid.txt
 
-SteamGameRunningSimulation/steam/lib/linux32/
-SteamGameRunningSimulation/steam/lib/linux64/
-SteamGameRunningSimulation/steam/lib/osx/
-SteamGameRunningSimulation/steam/lib/win32/
-
-#特定文件
-redistributable_bin/steam_api.dll
-redistributable_bin/steam_api.lib
+# Only the Win64 Steam API binaries are needed
+/SteamGameRunningSimulation/steam/lib/
+/SteamGameRunningSimulation/steam/steam_api.json
+/redistributable_bin/*
+!/redistributable_bin/win64/
+/redistributable_bin/win64/*
+!/redistributable_bin/win64/steam_api64.dll
+!/redistributable_bin/win64/steam_api64.lib

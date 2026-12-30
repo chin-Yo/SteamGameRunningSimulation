@@ -1,0 +1,11 @@
+windows
+key ctrl-f
+type 123测试
+find "label:搜索游戏或 App ID"
+key escape
+click label:运行中
+find label:运行中
+click label:全部游戏
+click label:清空
+find label:清空
+quit
