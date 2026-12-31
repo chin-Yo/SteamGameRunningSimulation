@@ -2,6 +2,7 @@
 
 #include "library.h"
 #include "sessions.h"
+#include "tray.h"
 
 #include <gpui/gpui.h>
 #include <gpui/image.h>
@@ -21,6 +22,7 @@ struct LogLine {
 struct MainView {
     Library library;
     Sessions sessions;
+    TrayIcon tray;
     std::vector<const Game*> visible;
     std::deque<LogLine> log;
     gpui::InputState search;

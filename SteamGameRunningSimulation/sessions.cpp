@@ -105,6 +105,18 @@ std::string Sessions::start(AppId id) {
     return {};
 }
 
+std::vector<RunningGame> Sessions::runningGames(const Library& library) const {
+    std::vector<RunningGame> result;
+    if (processes_.empty()) return result;
+    result.reserve(processes_.size());
+    for (const auto& game : library.games) {
+        const auto* session = find(game.id);
+        if (session && session->phase == Phase::running)
+            result.push_back({game, *session});
+    }
+    return result;
+}
+
 void Sessions::stop(AppId id) {
     auto it = processes_.find(id);
     if (it == processes_.end() || it->second.phase == Phase::stopping) return;

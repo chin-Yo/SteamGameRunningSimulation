@@ -36,8 +36,9 @@ target_link_libraries(SimulationCore PUBLIC advapi32 shell32 ole32)
 
 add_executable(SteamGameRunningSimulation WIN32
     SteamGameRunningSimulation/main.cpp SteamGameRunningSimulation/app.rc
+    SteamGameRunningSimulation/tray.cpp SteamGameRunningSimulation/tray.h
     SteamGameRunningSimulation/view.cpp SteamGameRunningSimulation/view.h)
-target_link_libraries(SteamGameRunningSimulation PRIVATE gpui SimulationCore)
+target_link_libraries(SteamGameRunningSimulation PRIVATE gpui SimulationCore shcore)
 target_link_options(SteamGameRunningSimulation PRIVATE /ENTRY:wWinMainCRTStartup)
 add_dependencies(SteamGameRunningSimulation SimulatedEntity)
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT SteamGameRunningSimulation)

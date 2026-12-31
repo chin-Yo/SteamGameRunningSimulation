@@ -106,6 +106,8 @@ void expectRejected(Sessions& sessions, AppId id, const std::string& reason) {
 }
 
 void testSessions(const fs::path& fake) {
+    const Library library{{{20, "测试游戏", "20/icon.jpg", {}},
+                           {10, "Game Ten", {}, {}}, {30, "Inactive", {}, {}}}};
     Sessions missing(fake.parent_path() / "missing.exe");
     CHECK(!missing.start(10).empty() && !missing.size());
     Sessions sessions(fake);
@@ -114,24 +116,32 @@ void testSessions(const fs::path& fake) {
     CHECK(sessions.start(20).empty());
     CHECK(!sessions.start(10).empty());
     CHECK(sessions.size() == 2);
+    CHECK(sessions.runningGames(library).empty()); // Still starting until polled.
     auto running = [&](AppId id) {
         const auto* state = sessions.find(id);
         return state && state->phase == Phase::running;
     };
     waitFor(sessions, [&] { return running(10) && running(20); });
     CHECK(sessions.find(10)->pid != sessions.find(20)->pid);
+    const auto snapshot = sessions.runningGames(library);
+    CHECK(snapshot.size() == 2);
+    CHECK(snapshot[0].game.name == "测试游戏" && snapshot[0].game.icon == "20/icon.jpg");
+    CHECK(snapshot[0].session.pid == sessions.find(20)->pid);
+    CHECK(snapshot[1].game.id == 10 && snapshot[1].session.since == sessions.find(10)->since);
     CHECK(!fs::exists(fake.parent_path() / "steam_appid.txt"));
     Sessions anotherWindow(fake);
     expectRejected(anotherWindow, 20, "另一个窗口");
     CHECK(running(20));
 
     sessions.stop(10);
+    CHECK(sessions.runningGames(library).size() == 1);
     waitFor(sessions, [&] { return !sessions.find(10); });
     CHECK(running(20));
     CHECK(sessions.start(10).empty());
     waitFor(sessions, [&] { return running(10); });
     sessions.stopAll();
     waitFor(sessions, [&] { return sessions.size() == 0; });
+    CHECK(sessions.runningGames(library).empty());
 
     expectRejected(sessions, 403, "无法连接 Steam");
     expectRejected(sessions, 404, "App ID");

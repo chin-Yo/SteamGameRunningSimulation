@@ -1,6 +1,6 @@
 #pragma once
 
-#include "protocol.h"
+#include "library.h"
 
 #include <chrono>
 #include <filesystem>
@@ -15,6 +15,11 @@ struct Session {
     DWORD pid;
     Phase phase;
     std::chrono::steady_clock::time_point since;
+};
+
+struct RunningGame {
+    Game game;
+    Session session;
 };
 
 struct Change {
@@ -36,6 +41,7 @@ public:
     void stopAll();
     std::vector<Change> poll();
     const Session* find(AppId id) const;
+    std::vector<RunningGame> runningGames(const Library& library) const;
     size_t size() const { return processes_.size(); }
 
 private:

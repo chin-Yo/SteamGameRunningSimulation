@@ -51,13 +51,22 @@ cmake --preset vs2022 -DGPUI_KIT_DIR="D:/src/gpui-kit-cpp"
 1. 启动并登录 Steam，打开 `build\portable\SteamGameRunningSimulation.exe`。移动程序时，请一并保留同目录的 `SimulatedEntity.exe` 和 `steam_api64.dll`。
 2. 在左侧按名称或 App ID 搜索。程序读取 Steam 各库的安装清单以及个人和公共桌面的 Steam 快捷方式，按 App ID 合并。图标和封面来自本机 Steam 缓存。
 3. 选中游戏并点击“开始模拟”。只有子进程完成 Steam 初始化、核对 App ID 并确认游戏已安装后，界面才会显示“运行中”。遇到问题可查看下方运行日志。
-4. 切换到“运行中”查看活动进程。可以单独停止、全部停止，也可以关闭窗口结束本窗口启动的所有模拟进程。
+4. 切换到“运行中”查看活动进程。可以单独停止或全部停止。
+
+### 最小化到托盘
+
+单击最小化按钮，主窗口会收进 Windows 系统托盘，模拟继续运行。若任务栏右下角没有显示图标，可展开隐藏的托盘图标。
+
+- 鼠标悬停在托盘图标上，可查看正在模拟的游戏名称、图标、App ID、进程 ID 和本次时长。超过 5 款时，将鼠标移到卡片上滚动查看。
+- 悬浮卡片显示所有已经启动成功的游戏，不受搜索条件影响。时长随运行进度更新。
+- 单击托盘图标可还原主窗口。右键选择“退出模拟器”或直接关闭主窗口，会结束本窗口启动的所有模拟进程。
 
 快捷键有 `Ctrl+F` 聚焦搜索框、`Esc` 清空搜索、`F5` 刷新游戏库。界面的“本次时长”是本地计时，Steam 是否记录游戏时长以客户端实际结果为准。
 
 ## 实现与测试
 
 - `SteamGameRunningSimulation/main.cpp` 和 `view.cpp` 管理 GPUI 状态和窗口布局。
+- `tray.cpp` 管理 Windows 托盘图标、右键菜单和 GPUI 悬浮窗口。
 - `library.cpp` 读取本机 Steam 库、缓存和快捷方式。只有数字 App ID 会被传递给子进程。
 - `sessions.cpp` 使用 Windows 事件跟踪启动和停止，并通过 Job Object 在主进程异常退出时回收子进程。
 - `SimulatedEntity/SimulatedEntity.cpp` 在子进程内设置 `SteamAppId` 和 `SteamGameId`，无需共享或写入 `steam_appid.txt`。

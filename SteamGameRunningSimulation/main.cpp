@@ -99,7 +99,8 @@ void MainView::onTick(MainView* self, Ctx* cx, const TickEvent*) {
         }
         if (self->ticks % 4 == 0) changed = true;
     }
-    if (changed) Notify(cx);
+    self->tray.tick(self->library, self->sessions, changed);
+    if (changed && WindowIsVisible(cx->win)) Notify(cx);
 }
 
 void MainView::onRefresh(MainView* self, Ctx* cx, const ClickEvent*) {
@@ -216,6 +217,8 @@ int GpuiMain(int, char**) {
         AppFree(app);
         return 1;
     }
+    if (!self->tray.attach(win))
+        self->record("托盘初始化失败，将使用普通最小化", simulation::Level::warning);
     WindowSetInterval(win, 250, ListenTo(view, &MainView::onTick));
     WindowOnKey(win, ListenTo(view, &MainView::onKey));
     const int rc = AppRun(app);

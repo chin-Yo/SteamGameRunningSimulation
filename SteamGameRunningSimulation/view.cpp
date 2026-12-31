@@ -39,18 +39,21 @@ El* tool(Ctx* cx, Str id, Str tip, IconName icon, Listener onClick) {
         ->IntoEl()->Fg(secondary)->Cursor(CursorKind::Pointer);
 }
 
-El* titleBar(Ctx* cx, bool steamOpen) {
+El* brand(Ctx* cx) {
     const auto& th = ThemeNow(cx->app);
-    auto* brand = row(cx, 10)
+    return row(cx, 10)
         ->Child(row(cx)->W(23)->H(23)->Radius(7)->Bg(positive)->JustifyCenter()
                  ->Child(IconEl(cx->a, IconName::Play, 15)->Fg(th.primaryFg)))
         ->Child(label(cx, StrL("Steam 运行模拟器"), 14, th.foreground)->Semibold());
+}
+
+El* titleBar(Ctx* cx, bool steamOpen) {
     auto* status = row(cx, 8)->PadR(10)
         ->Child(dot(cx, steamOpen ? positive : warning))
         ->Child(label(cx, steamOpen ? StrL("Steam 已启动") : StrL("Steam 未启动"),
                       12, secondary))
         ->Child(separator(cx, 16)->MarginL(10));
-    return component::TitleBar::New(cx)->Child(brand)->Child(status)->IntoEl()
+    return component::TitleBar::New(cx)->Child(brand(cx))->Child(status)->IntoEl()
         ->H(46)->PadL(18)->Bg(RgbaHex(0x121720));
 }
 
@@ -70,23 +73,27 @@ El* filterTab(Ctx* cx, MainView* self, bool active) {
         ->Child(TextEl(cx->a, fmt("%zu", count))->Font(12)->Semibold());
 }
 
+El* gameIcon(Ctx* cx, const Game& entry) {
+    auto* fallback = row(cx)->JustifyCenter()->Bg(RgbaHex(0x2a3341))->Radius(6)->W(34)->H(34)
+        ->Child(IconEl(cx->a, IconName::GalleryVerticalEnd, 18)->Fg(secondary));
+    auto* icon = entry.icon.empty() ? fallback :
+        ImageEl(cx->a, Str(entry.icon.c_str()))->ObjectFitMode(ObjectFit::Cover)->WithFallback(fallback);
+    return icon->W(34)->H(34)->Radius(6)->Shrink0();
+}
+
 El* gameRow(Ctx* cx, MainView* self, const Game& entry) {
     const auto& th = ThemeNow(cx->app);
     const bool chosen = self->selected == entry.id;
     const auto* state = self->sessions.find(entry.id);
     const auto name = Str(entry.name.c_str());
     const int key = HashClickId(fmt("game-%u", entry.id));
-    auto* fallback = row(cx)->JustifyCenter()->Bg(RgbaHex(0x2a3341))->Radius(6)->W(34)->H(34)
-        ->Child(IconEl(cx->a, IconName::GalleryVerticalEnd, 18)->Fg(secondary));
-    auto* icon = entry.icon.empty() ? fallback :
-        ImageEl(cx->a, Str(entry.icon.c_str()))->ObjectFitMode(ObjectFit::Cover)->WithFallback(fallback);
     auto* line = row(cx, 12)->SizeFull()->PadX(12)->Radius(8)
         ->Bg(chosen ? RgbaHex(0x203c3b) : RgbaTransparent())
         ->HoverBg(chosen ? RgbaHex(0x274746) : RgbaHex(0x202834))
         ->Cursor(CursorKind::Pointer)->Click(key)->FocusId(key)->TabStop(true)->FocusRing()
         ->Role(AccessibilityRole::Button)->AriaLabel(name)->AriaSelected(chosen)
         ->OnClick(Listen(cx, &MainView::onSelect, entry.id))
-        ->Child(icon->W(34)->H(34)->Radius(6)->Shrink0())
+        ->Child(gameIcon(cx, entry))
         ->Child(Div(cx->a)->FlexCol()->Flex1()->MinW(0)->Gap(3)
             ->Child(label(cx, name, 14, chosen ? th.foreground : secondary)
                 ->W(kFill)->Truncate()->Medium())
@@ -187,6 +194,13 @@ El* metric(Ctx* cx, Str title, El* value) {
         ->Child(label(cx, title, 12, ThemeNow(cx->app).mutedFg))->Child(value);
 }
 
+Str sessionTime(const Session* state) {
+    if (!state || state->phase != Phase::running) return StrL("00:00:00");
+    const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::steady_clock::now() - state->since).count();
+    return fmt("%02d:%02d:%02d", elapsed / 3600, elapsed / 60 % 60, elapsed % 60);
+}
+
 El* controls(Ctx* cx, const Session* state, bool narrow) {
     const auto& th = ThemeNow(cx->app);
     const bool stopping = state && state->phase == Phase::stopping;
@@ -200,16 +214,13 @@ El* controls(Ctx* cx, const Session* state, bool narrow) {
         ->OnClick(Listen(cx, &MainView::onToggle));
     if (state) button->Danger();
     else button->Primary();
-    const auto elapsed = running ? std::chrono::duration_cast<std::chrono::seconds>(
-        std::chrono::steady_clock::now() - state->since).count() : 0;
-    const auto time = fmt("%02d:%02d:%02d", elapsed / 3600, elapsed / 60 % 60, elapsed % 60);
     const auto color = !state ? th.mutedFg : running ? positive : warning;
     auto* strip = row(cx)->JustifyBetween()->W(kFill)->Shrink0()
         ->Child(button->IntoEl()->W(narrow ? 124.f : 150.f)->H(46)->Cursor(CursorKind::Pointer))
         ->Child(separator(cx, 36))
         ->Child(metric(cx, StrL("模拟状态"), row(cx, 7)
             ->Child(dot(cx, color))->Child(label(cx, status, 15, state ? color : th.foreground))))
-        ->Child(metric(cx, StrL("本次时长"), label(cx, time, 16, th.foreground)->Mono()));
+        ->Child(metric(cx, StrL("本次时长"), label(cx, sessionTime(state), 16, th.foreground)->Mono()));
     if (!narrow) {
         strip->Child(metric(cx, StrL("进程 ID"),
             label(cx, state ? fmt("%u", state->pid) : StrL("—"), 15, secondary)->Mono())->MinW(70));
@@ -260,6 +271,49 @@ El* emptySelection(Ctx* cx, MainView* self) {
 }
 
 } // namespace
+
+void TrayView::onScroll(TrayView* self, Ctx* cx, const ScrollEvent* event) {
+    self->scroll = event->offsetY;
+    Notify(cx);
+}
+
+El* TrayView::Render(TrayView* self, Ctx* cx) {
+    const auto& th = ThemeNow(cx->app);
+    const int count = static_cast<int>(self->games.size());
+    auto* top = row(cx)->W(kFill)->H(header)->Shrink0()->PadX(16)
+        ->JustifyBetween()->BorderB(1, th.border)->Child(brand(cx));
+    const float listHeight = WindowSize(cx->win).dipH - header - 8;
+    const float overflow = std::max(0.f, count * rowHeight - listHeight);
+    if (count) {
+        auto* status = row(cx, 7)->Child(dot(cx, positive))
+            ->Child(label(cx, fmt("正在模拟 %d 款", count), 12, positive)->Medium());
+        if (overflow > 1)
+            status->Child(IconEl(cx->a, IconName::ChevronsUpDown, 14)->Fg(th.mutedFg));
+        top->Child(status);
+    }
+    self->scroll = std::min(self->scroll, overflow);
+    auto* list = Div(cx->a)->FlexCol()->W(kFill)->Flex1()->MinH(0)->MarginY(4)->ClipY()
+        ->ScrollId(HashClickId(StrL("tray-games")))->ScrollY(self->scroll)
+        ->OnScroll(Listen(cx, &TrayView::onScroll));
+    if (!count) {
+        list->ItemsCenter()->JustifyCenter()
+            ->Child(label(cx, StrL("暂无正在模拟的游戏"), 13, th.mutedFg));
+    }
+    for (const auto& [game, session] : self->games) {
+        auto* meta = row(cx, 8)->W(kFill)->JustifyBetween()
+            ->Child(label(cx, fmt("App ID %u  ·  PID %u", game.id, session.pid), 12, th.mutedFg))
+            ->Child(label(cx, sessionTime(&session), 13, positive)->Mono()->Shrink0());
+        auto* info = Div(cx->a)->FlexCol()->Flex1()->MinW(0)->Gap(4)
+            ->Child(label(cx, Str(game.name.c_str()), 14, th.foreground)->W(kFill)->Truncate()->Medium())
+            ->Child(meta);
+        list->Child(row(cx, 12)->W(kFill)->H(rowHeight)->Shrink0()->PadX(16)
+            ->Child(gameIcon(cx, game))->Child(info));
+    }
+    const Str chinese = StrL("Microsoft YaHei UI");
+    return Div(cx->a)->FlexCol()->SizeFull()->FontFallbacks(&chinese, 1)
+        ->Bg(sidebar)->Border(1, RgbaHex(0x394657))->Radius(12)
+        ->Child(top)->Child(list);
+}
 
 El* MainView::Render(MainView* self, Ctx* cx) {
     const auto& th = ThemeNow(cx->app);
